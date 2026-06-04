@@ -28,14 +28,28 @@
 
 ## 开机自动启动
 
-安装开机启动：
+如果直接运行 `.\install_startup.ps1` 出现 “running scripts is disabled on this system”，这是 PowerShell 执行策略阻止脚本运行。用下面任一方式安装。
+
+方式一：双击或运行批处理包装器：
+
+```cmd
+install_startup.bat
+```
+
+方式二：在 PowerShell 里临时绕过当前脚本的执行策略：
 
 ```powershell
-.\install_startup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_startup.ps1
 ```
 
 取消开机启动：
 
+```cmd
+uninstall_startup.bat
+```
+
+或：
+
 ```powershell
-.\uninstall_startup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall_startup.ps1
 ```
