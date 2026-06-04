@@ -34,6 +34,30 @@ class ReminderSchedulerTests(unittest.TestCase):
 
         self.assertTrue(scheduler.is_due())
 
+    def test_shorter_interval_than_remaining_time_caps_remaining_time_to_new_interval(self):
+        clock = FakeClock()
+        scheduler = ReminderScheduler(clock=clock)
+
+        clock.advance(5 * 60)
+        scheduler.set_interval_minutes(10)
+
+        self.assertEqual(scheduler.seconds_until_due(), 10 * 60)
+
+        clock.advance(10 * 60 - 1)
+        self.assertFalse(scheduler.is_due())
+
+        clock.advance(1)
+        self.assertTrue(scheduler.is_due())
+
+    def test_interval_change_still_triggers_when_elapsed_time_exceeds_new_interval(self):
+        clock = FakeClock()
+        scheduler = ReminderScheduler(clock=clock)
+
+        clock.advance(30 * 60)
+        scheduler.set_interval_minutes(10)
+
+        self.assertTrue(scheduler.is_due())
+
     def test_reset_restarts_current_interval(self):
         clock = FakeClock()
         scheduler = ReminderScheduler(clock=clock)

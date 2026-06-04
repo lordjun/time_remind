@@ -23,7 +23,16 @@ class ReminderScheduler:
         self._started_at = self.clock()
 
     def set_interval_minutes(self, minutes: int) -> None:
-        self.interval_minutes = self._coerce_minutes(minutes, default=self.interval_minutes)
+        remaining_before_change = self.seconds_until_due()
+        new_interval = self._coerce_minutes(minutes, default=self.interval_minutes)
+        self.interval_minutes = new_interval
+
+        if self.state != "counting":
+            return
+
+        new_interval_seconds = new_interval * 60
+        if new_interval_seconds < remaining_before_change:
+            self._started_at = self.clock()
 
     def reset(self) -> None:
         self.state = "counting"
