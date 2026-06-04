@@ -4,11 +4,19 @@
 
 ## 运行
 
+首次使用托盘图标前，先安装依赖：
+
+```powershell
+& "C:\Users\Lordjun\AppData\Local\Programs\Python\Python312\python.exe" -m pip install -r .\requirements.txt
+```
+
+如果提示权限不足，可以用“以管理员身份运行”的 PowerShell 执行同一条命令。
+
 ```powershell
 & "C:\Users\Lordjun\AppData\Local\Programs\Python\Python312\python.exe" .\time_remind.py
 ```
 
-启动后程序在后台计时。到时间后会弹出提醒窗口。
+启动后程序在后台计时。到时间后会弹出提醒窗口。安装依赖后，Windows 右下角通知区域会显示 `Time Remind` 图标；鼠标悬停可以看到剩余时间，右键菜单可以打开设置、重置计时或退出。
 
 ## 行为
 

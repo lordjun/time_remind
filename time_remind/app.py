@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import sys
 import tkinter as tk
-from pathlib import Path
 from tkinter import messagebox, ttk
 
 from time_remind.config import AppConfig, load_config, save_config
 from time_remind.scheduler import ReminderScheduler
+from time_remind.tray import TrayController, format_tray_title
+from time_remind.window_policy import (
+    should_acknowledge_reminder_before_settings,
+    should_show_reminder,
+)
 
 
 POLL_MS = 1000
@@ -25,15 +29,25 @@ class TimeRemindApp:
         self.settings_window: tk.Toplevel | None = None
         self.interval_var = tk.StringVar(value=str(self.config.interval_minutes))
         self.status_var = tk.StringVar()
+        self.tray = TrayController(
+            show_settings=lambda: self.root.after(0, self.show_settings),
+            reset_timer=lambda: self.root.after(0, self.reset_timer),
+            quit_app=lambda: self.root.after(0, self.quit_app),
+        )
 
         self._build_settings_window()
+        self.tray.start(self._tray_title())
         self._poll()
 
     def run(self) -> None:
         self.root.mainloop()
 
+    def quit_app(self) -> None:
+        self.tray.stop()
+        self.root.destroy()
+
     def _poll(self) -> None:
-        if self.scheduler.is_due():
+        if should_show_reminder(self.scheduler.is_due(), self._settings_is_visible()):
             self.show_reminder()
         self._update_status()
         self.root.after(POLL_MS, self._poll)
@@ -86,6 +100,8 @@ class TimeRemindApp:
         self._update_status()
 
     def show_settings(self) -> None:
+        if should_acknowledge_reminder_before_settings(self._reminder_is_visible()):
+            self.acknowledge_reminder()
         if self.settings_window is None or not self.settings_window.winfo_exists():
             self._build_settings_window()
         self.settings_window.deiconify()
@@ -150,6 +166,20 @@ class TimeRemindApp:
             self.status_var.set(f"后台等待中：{minutes:02d}:{seconds:02d} 后重新开始计时")
         else:
             self.status_var.set(f"当前计时中：{minutes:02d}:{seconds:02d} 后提醒")
+        self.tray.set_title(self._tray_title())
+
+    def _tray_title(self) -> str:
+        return format_tray_title(self.scheduler.state, self.scheduler.seconds_until_due())
+
+    def _reminder_is_visible(self) -> bool:
+        return self.reminder_window is not None and self.reminder_window.winfo_exists()
+
+    def _settings_is_visible(self) -> bool:
+        return (
+            self.settings_window is not None
+            and self.settings_window.winfo_exists()
+            and self.settings_window.state() != "withdrawn"
+        )
 
     def _raise_window(self, window: tk.Toplevel) -> None:
         window.deiconify()
