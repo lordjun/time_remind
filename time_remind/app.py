@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from time_remind.config import AppConfig, load_config, save_config
+from time_remind.monitor import Monitor, center_geometry, choose_reminder_monitor, get_monitors
 from time_remind.scheduler import ReminderScheduler
 from time_remind.tray import TrayController, format_tray_title
 from time_remind.window_policy import (
@@ -27,6 +28,7 @@ class TimeRemindApp:
 
         self.reminder_window: tk.Toplevel | None = None
         self.settings_window: tk.Toplevel | None = None
+        self._window_monitor: Monitor | None = None
         self.interval_var = tk.StringVar(value=str(self.config.interval_minutes))
         self.status_var = tk.StringVar()
         self.tray = TrayController(
@@ -57,6 +59,7 @@ class TimeRemindApp:
             self._raise_window(self.reminder_window)
             return
 
+        self._window_monitor = self._preferred_monitor()
         window = tk.Toplevel(self.root)
         self.reminder_window = window
         window.title("时间已到")
@@ -83,7 +86,7 @@ class TimeRemindApp:
             row=2, column=2, padx=(8, 0)
         )
 
-        self._center_window(window, width=360, height=180)
+        self._center_window(window, width=760, height=360, monitor=self._window_monitor)
         self._raise_window(window)
 
     def acknowledge_reminder(self) -> None:
@@ -105,6 +108,7 @@ class TimeRemindApp:
         if self.settings_window is None or not self.settings_window.winfo_exists():
             self._build_settings_window()
         self.settings_window.deiconify()
+        self._center_window(self.settings_window, width=360, height=145, monitor=self._target_monitor())
         self._raise_window(self.settings_window)
 
     def hide_settings(self) -> None:
@@ -155,7 +159,7 @@ class TimeRemindApp:
         )
         ttk.Button(frame, text="隐藏", command=self.hide_settings).grid(row=2, column=2, sticky="ew")
 
-        self._center_window(window, width=360, height=145)
+        self._center_window(window, width=360, height=145, monitor=self._target_monitor())
         window.withdraw()
         self._update_status()
 
@@ -181,6 +185,15 @@ class TimeRemindApp:
             and self.settings_window.state() != "withdrawn"
         )
 
+    def _preferred_monitor(self) -> Monitor:
+        monitors = get_monitors(self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+        return choose_reminder_monitor(monitors)
+
+    def _target_monitor(self) -> Monitor:
+        if self._window_monitor is None:
+            self._window_monitor = self._preferred_monitor()
+        return self._window_monitor
+
     def _raise_window(self, window: tk.Toplevel) -> None:
         window.deiconify()
         window.lift()
@@ -188,12 +201,8 @@ class TimeRemindApp:
         window.after(200, lambda: window.attributes("-topmost", False))
         window.after(250, lambda: window.attributes("-topmost", True))
 
-    def _center_window(self, window: tk.Toplevel, width: int, height: int) -> None:
-        screen_width = window.winfo_screenwidth()
-        screen_height = window.winfo_screenheight()
-        x = int((screen_width - width) / 2)
-        y = int((screen_height - height) / 2)
-        window.geometry(f"{width}x{height}+{x}+{y}")
+    def _center_window(self, window: tk.Toplevel, width: int, height: int, monitor: Monitor) -> None:
+        window.geometry(center_geometry(width, height, monitor))
 
 
 def main() -> None:
