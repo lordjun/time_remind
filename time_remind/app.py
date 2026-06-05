@@ -4,8 +4,15 @@ import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from time_remind.audio import play_alert_sound
 from time_remind.config import AppConfig, load_config, save_config
-from time_remind.monitor import Monitor, center_geometry, choose_reminder_monitor, get_monitors
+from time_remind.monitor import (
+    Monitor,
+    center_geometry,
+    choose_reminder_monitor,
+    get_monitors,
+    primary_has_fullscreen_app,
+)
 from time_remind.scheduler import ReminderScheduler
 from time_remind.tray import TrayController, format_tray_title
 from time_remind.window_policy import (
@@ -15,6 +22,10 @@ from time_remind.window_policy import (
 
 
 POLL_MS = 1000
+REMINDER_WIDTH = 1100
+REMINDER_HEIGHT = 620
+SETTINGS_WIDTH = 360
+SETTINGS_HEIGHT = 145
 
 
 class TimeRemindApp:
@@ -66,28 +77,57 @@ class TimeRemindApp:
         window.resizable(False, False)
         window.attributes("-topmost", True)
         window.protocol("WM_DELETE_WINDOW", self.acknowledge_reminder)
+        window.grid_rowconfigure(0, weight=1)
+        window.grid_columnconfigure(0, weight=1)
 
-        frame = ttk.Frame(window, padding=24)
+        style = ttk.Style(window)
+        style.configure("Reminder.TButton", font=("Microsoft YaHei UI", 20), padding=(24, 18))
+
+        frame = ttk.Frame(window, padding=56)
         frame.grid(row=0, column=0, sticky="nsew")
+        frame.grid_rowconfigure(0, weight=1)
+        frame.grid_rowconfigure(4, weight=1)
+        for column in range(3):
+            frame.grid_columnconfigure(column, weight=1, uniform="reminder_buttons")
 
-        ttk.Label(frame, text="时间已到", font=("Microsoft YaHei UI", 20, "bold")).grid(
-            row=0, column=0, columnspan=3, pady=(0, 12)
+        ttk.Label(frame, text="时间已到", font=("Microsoft YaHei UI", 46, "bold")).grid(
+            row=1, column=0, columnspan=3, pady=(0, 28)
         )
-        ttk.Label(frame, text=f"已经计时 {self.scheduler.interval_minutes} 分钟。").grid(
-            row=1, column=0, columnspan=3, pady=(0, 18)
+        ttk.Label(
+            frame,
+            text=f"已经计时 {self.scheduler.interval_minutes} 分钟。",
+            font=("Microsoft YaHei UI", 26),
+        ).grid(
+            row=2, column=0, columnspan=3, pady=(0, 54)
         )
-        ttk.Button(frame, text="我知道了", command=self.acknowledge_reminder).grid(
-            row=2, column=0, padx=(0, 8)
+        ttk.Button(
+            frame,
+            text="我知道了",
+            command=self.acknowledge_reminder,
+            style="Reminder.TButton",
+        ).grid(
+            row=3, column=0, padx=(0, 18), sticky="ew"
         )
-        ttk.Button(frame, text="设置", command=self.show_settings).grid(
-            row=2, column=1, padx=8
+        ttk.Button(
+            frame,
+            text="设置",
+            command=self.show_settings,
+            style="Reminder.TButton",
+        ).grid(
+            row=3, column=1, padx=18, sticky="ew"
         )
-        ttk.Button(frame, text="重置计时", command=self.reset_timer).grid(
-            row=2, column=2, padx=(8, 0)
+        ttk.Button(
+            frame,
+            text="重置计时",
+            command=self.reset_timer,
+            style="Reminder.TButton",
+        ).grid(
+            row=3, column=2, padx=(18, 0), sticky="ew"
         )
 
-        self._center_window(window, width=760, height=360, monitor=self._window_monitor)
+        self._center_window(window, width=REMINDER_WIDTH, height=REMINDER_HEIGHT, monitor=self._window_monitor)
         self._raise_window(window)
+        play_alert_sound()
 
     def acknowledge_reminder(self) -> None:
         self.scheduler.acknowledge()
@@ -108,7 +148,12 @@ class TimeRemindApp:
         if self.settings_window is None or not self.settings_window.winfo_exists():
             self._build_settings_window()
         self.settings_window.deiconify()
-        self._center_window(self.settings_window, width=360, height=145, monitor=self._target_monitor())
+        self._center_window(
+            self.settings_window,
+            width=SETTINGS_WIDTH,
+            height=SETTINGS_HEIGHT,
+            monitor=self._target_monitor(),
+        )
         self._raise_window(self.settings_window)
 
     def hide_settings(self) -> None:
@@ -159,7 +204,6 @@ class TimeRemindApp:
         )
         ttk.Button(frame, text="隐藏", command=self.hide_settings).grid(row=2, column=2, sticky="ew")
 
-        self._center_window(window, width=360, height=145, monitor=self._target_monitor())
         window.withdraw()
         self._update_status()
 
@@ -187,7 +231,7 @@ class TimeRemindApp:
 
     def _preferred_monitor(self) -> Monitor:
         monitors = get_monitors(self.root.winfo_screenwidth(), self.root.winfo_screenheight())
-        return choose_reminder_monitor(monitors)
+        return choose_reminder_monitor(monitors, primary_has_fullscreen_app(monitors))
 
     def _target_monitor(self) -> Monitor:
         if self._window_monitor is None:
